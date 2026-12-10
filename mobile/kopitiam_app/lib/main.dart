@@ -38,7 +38,10 @@ class MenuScreen extends StatefulWidget {
   State<MenuScreen> createState() => _MenuScreenState();
 }
 
+
 class _MenuScreenState extends State<MenuScreen> {
+  final TextEditingController nameController =
+    TextEditingController();
   // Android emulator address for your computer
   final String apiUrl = 'http://10.0.2.2:5000';
 
@@ -56,6 +59,12 @@ class _MenuScreenState extends State<MenuScreen> {
   void initState() {
     super.initState();
     fetchMenu();
+  }
+
+  @override
+  void dispose() {
+    nameController.dispose();
+    super.dispose();
   }
 
   // Fetch menu from Flask API
@@ -516,12 +525,11 @@ class _MenuScreenState extends State<MenuScreen> {
                         width: double.infinity,
                         height: 52,
                         child: ElevatedButton(
-                          onPressed: cart.isEmpty
-                              ? null
-                              : () {
-                                  Navigator.pop(sheetContext);
-                                  showCheckoutDialog();
-                                },
+                         onPressed: cart.isEmpty
+                           ? null
+                           : () {
+                          Navigator.pop(sheetContext, true);
+                           },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.brown,
                             foregroundColor: Colors.white,
@@ -539,17 +547,21 @@ class _MenuScreenState extends State<MenuScreen> {
           },
         );
       },
-    ).then((_) {
-      if (mounted) {
-        setState(() {});
+    ).then((proceedToCheckout) {
+      if (!mounted) return;
+
+      setState(() {});
+
+      // Open checkout only after the cart sheet has closed.
+      if (proceedToCheckout == true) {
+        showCheckoutDialog();
       }
     });
   }
 
   // Display checkout dialog
   void showCheckoutDialog() {
-    final TextEditingController nameController =
-        TextEditingController();
+    nameController.clear();
 
     DateTime pickupTime =
         DateTime.now().add(const Duration(minutes: 30));
@@ -650,7 +662,6 @@ class _MenuScreenState extends State<MenuScreen> {
                       ? null
                       : () {
                           Navigator.pop(dialogContext);
-                          nameController.dispose();
                         },
                   child: const Text('Cancel'),
                 ),
@@ -686,7 +697,6 @@ class _MenuScreenState extends State<MenuScreen> {
 
                           if (result != null) {
                             Navigator.pop(dialogContext);
-                            nameController.dispose();
 
                             // Show success dialog after checkout closes
                             WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1775,7 +1785,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             const NeverScrollableScrollPhysics(),
                         crossAxisSpacing: 12,
                         mainAxisSpacing: 12,
-                        childAspectRatio: 1.35,
+                        childAspectRatio: 1.00,
                         children: [
                           buildStatCard(
                             'Total Orders',
