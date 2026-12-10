@@ -1,6 +1,11 @@
 
 # Kopitiam & Warung Quick-Order
 
+## Group Members
+MUHAMMAD IRFAN BIN ABDUL RAHIM         -52227124686
+MUHAMMAD KHUSYAIRI BIN MOHAMMAD AZHARI -52227124689
+MUHAMMAD HARITH HAKIM BIN MOHD KHAIRY  -52227124792
+ABDUL RAHMAN BIN AZMAN                 -52227124719
 ## Project Overview
 A mobile ordering application designed for small food and beverage businesses such as kopitiam, warung and local kiosks.
 
@@ -27,5 +32,4 @@ A mobile ordering application designed for small food and beverage businesses su
 - database/ - Database initialization
 - .github/workflows/ - CI/CD pipeline
 
-## Project Status
-Development in progress.
+
