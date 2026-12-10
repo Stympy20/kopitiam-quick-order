@@ -1,0 +1,131 @@
+
+name: Kopitiam Quick Order CI/CD
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  flutter-checks:
+    name: Flutter Lint and Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Install Flutter dependencies
+        working-directory: mobile/kopitiam_app
+        run: flutter pub get
+
+      - name: Run Flutter analysis
+        working-directory: mobile/kopitiam_app
+        run: flutter analyze
+
+      - name: Run Flutter tests
+        working-directory: mobile/kopitiam_app
+        run: flutter test
+
+  backend-tests:
+    name: Backend Unit Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install backend dependencies
+        run: pip install -r backend/requirements.txt
+
+      - name: Run backend unit tests
+        working-directory: backend
+        run: python -m unittest discover -s . -p "test_*.py" -v
+
+    docker-integration:
+    name: Docker Compose Integration Test
+    runs-on: ubuntu-latest
+    env:
+      DB_PASSWORD: ci_test_password
+    needs:
+      - flutter-checks
+      - backend-tests
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Start Docker Compose stack
+        run: docker compose up -d --build
+        
+
+      - name: Wait for backend health endpoint
+        run: |
+          for i in {1..30}; do
+            if curl -fsS http://localhost:5000/health; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Backend did not become healthy"
+          docker compose logs
+          exit 1
+
+      - name: Test menu endpoint
+        run: curl -fsS http://localhost:5000/menu
+
+      - name: Test orders endpoint
+        run: curl -fsS http://localhost:5000/orders
+
+      - name: Stop Docker Compose stack
+        if: always()
+        run: docker compose down -v
+
+  publish-image:
+    name: Build and Publish Docker Image
+    runs-on: ubuntu-latest
+    needs:
+      - docker-integration
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Prepare Docker image metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
